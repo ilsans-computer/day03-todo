@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>할 일 관리</title>
+  <style>
+    /* 3단계(디자인)에서 작성 */
+  </style>
+</head>
+<body>
+  <main>
+    <h1>할 일 관리</h1>
+
+    <section aria-label="진행률">
+      <p id="total-progress">0/0 완료 (0%)</p>
+      <ul id="category-progress">
+        <li>업무 완료 <span data-count="업무">0</span></li>
+        <li>개인 완료 <span data-count="개인">0</span></li>
+        <li>공부 완료 <span data-count="공부">0</span></li>
+      </ul>
+    </section>
+
+    <form id="add-form">
+      <input type="text" id="todo-input" placeholder="할 일을 입력하세요" aria-label="할 일" autocomplete="off">
+      <select id="category-select" aria-label="카테고리">
+        <option value="업무">업무</option>
+        <option value="개인">개인</option>
+        <option value="공부">공부</option>
+      </select>
+      <select id="priority-select" aria-label="중요도">
+        <option value="높음">중요도 높음</option>
+        <option value="보통" selected>중요도 보통</option>
+        <option value="낮음">중요도 낮음</option>
+      </select>
+      <button type="submit">추가</button>
+    </form>
+
+    <nav id="filters" aria-label="카테고리 보기">
+      <button type="button" data-filter="전체" aria-pressed="true">전체</button>
+      <button type="button" data-filter="업무" aria-pressed="false">업무</button>
+      <button type="button" data-filter="개인" aria-pressed="false">개인</button>
+      <button type="button" data-filter="공부" aria-pressed="false">공부</button>
+    </nav>
+
+    <ul id="todo-list">
+      <!-- 항목 모양 예시. 2단계에서 지우고 JS로 그린다. -->
+      <li data-category="업무" data-priority="보통">
+        <input type="checkbox" aria-label="완료">
+        <span class="text">예시 할 일</span>
+        <span class="category">업무</span>
+        <span class="priority">중요도 보통</span>
+        <button type="button" class="edit">수정</button>
+        <button type="button" class="delete">삭제</button>
+      </li>
+    </ul>
+  </main>
+
+  <script>
+    // 2단계(기능)에서 작성
+  </script>
+</body>
+</html>
