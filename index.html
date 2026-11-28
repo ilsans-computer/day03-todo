@@ -5,8 +5,180 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>할 일 관리</title>
   <style>
-    /* 꾸미기는 3단계(디자인)에서 작성 */
-    .done .text { text-decoration: line-through; }
+    /* 디자인 기준: kbstar.md의 앱(app-) 계열. 연회색 바탕, 그림자 없는 둥근 흰 카드, 알약 탭 */
+    :root {
+      color-scheme: light;
+      --app-list-bg: oklch(0.963 0.003 248);
+      --app-card: oklch(1 0 0);
+      --app-transfer-button: oklch(0.880 0.166 92);
+      --app-pale-button: oklch(0.966 0.051 94);
+      --app-chip-selected: oklch(0.981 0.018 81);
+      --app-chip: oklch(0.976 0.001 286);
+      --app-text: oklch(0.243 0.008 264);
+      --app-label: oklch(0.530 0.014 260);
+      /* 카테고리 색은 기준 문서에 없어 이 앱에서 정한 값 */
+      --work: oklch(0.50 0.13 255);
+      --personal: oklch(0.50 0.11 160);
+      --study: oklch(0.50 0.15 320);
+      --radius-card: 12px;
+      --radius-button: 3px;
+    }
+
+    [data-category="업무"], [data-filter="업무"] { --category: var(--work); }
+    [data-category="개인"], [data-filter="개인"] { --category: var(--personal); }
+    [data-category="공부"], [data-filter="공부"] { --category: var(--study); }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--app-list-bg);
+      color: var(--app-text);
+      font-family: Pretendard, '맑은 고딕', 'Malgun Gothic', sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    main { max-width: 640px; margin: 0 auto; padding: 24px 20px 40px; }
+    h1 { margin: 0 0 16px; font-size: 22px; }
+    ul { margin: 0; padding: 0; list-style: none; }
+
+    input, select, button { font: inherit; color: inherit; }
+    button, select, input[type="checkbox"] { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; }
+
+    section, #add-form, #todo-list li {
+      background: var(--app-card);
+      border-radius: var(--radius-card);
+    }
+
+    /* 진행률 */
+    section, #add-form { padding: 20px; margin-bottom: 12px; }
+    #total-progress { margin: 0 0 12px; font-size: 28px; font-weight: 700; }
+    #category-progress { display: flex; gap: 8px; }
+    #category-progress li {
+      flex: 1;
+      padding: 8px 4px;
+      border-top: 3px solid var(--category);
+      background: var(--app-chip);
+      color: var(--app-label);
+      font-size: 13px;
+      text-align: center;
+    }
+    #category-progress span {
+      display: block;
+      color: var(--category);
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    /* 입력 */
+    #add-form { display: flex; flex-wrap: wrap; gap: 8px; }
+    input[type="text"], select {
+      min-width: 0;
+      height: 40px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--app-list-bg);
+      font-size: 16px;
+    }
+    #todo-input { flex: 1 0 100%; }
+    #add-form select { flex: 1; }
+    #add-form button {
+      height: 40px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: var(--radius-button);
+      background: var(--app-transfer-button);
+      font-weight: 700;
+    }
+
+    /* 보기 버튼 */
+    #filters { display: flex; gap: 8px; margin-bottom: 12px; }
+    #filters button {
+      flex: 1;
+      height: 38px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: var(--app-card);
+      color: var(--app-label);
+    }
+    #filters button:not([data-filter="전체"])::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--category);
+      vertical-align: 1px;
+    }
+    #filters button[aria-pressed="true"] {
+      border-color: var(--app-transfer-button);
+      background: var(--app-chip-selected);
+      box-shadow: inset 0 0 0 1px var(--app-transfer-button);
+      color: var(--app-text);
+      font-weight: 700;
+    }
+
+    /* 할 일 카드 */
+    #todo-list li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 14px 12px;
+      border-left: 5px solid var(--category);
+    }
+    #todo-list input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--app-transfer-button);
+    }
+    .text, .edit-text { flex: 1 0 calc(100% - 28px); max-width: calc(100% - 28px); }
+    .text { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 16px; font-weight: 700; }
+    .done .text { color: var(--app-label); text-decoration: line-through; font-weight: 400; }
+
+    .category, .priority { padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+    .category {
+      margin-left: 28px;
+      background: color-mix(in oklch, var(--category) 12%, white);
+      color: var(--category);
+      font-weight: 700;
+    }
+    /* 중요도는 카테고리 색과 헷갈리지 않게 무채색과 글자로 구분 */
+    .priority { border: 1px solid transparent; background: var(--app-chip); color: var(--app-label); }
+    li[data-priority="높음"] .priority { background: var(--app-text); color: var(--app-card); font-weight: 700; }
+    li[data-priority="낮음"] .priority { border: 1px dashed var(--app-label); background: none; }
+    .edit-priority { height: 32px; font-size: 14px; }
+
+    .edit, .delete {
+      height: 32px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--radius-button);
+      font-size: 13px;
+    }
+    .edit { margin-left: auto; background: var(--app-pale-button); }
+    .delete { background: var(--app-chip); color: var(--app-label); }
+    .edit-priority ~ .delete { margin-left: auto; }
+
+    /* 휴대폰: 선택칸 글자가 잘리지 않게 [추가]를 아랫줄로 */
+    @media (max-width: 420px) {
+      #add-form button { flex: 1 0 100%; }
+    }
+
+    /* 좁은 휴대폰 */
+    @media (max-width: 360px) {
+      main { padding-left: 12px; padding-right: 12px; }
+      section, #add-form { padding: 14px; }
+      #filters { gap: 4px; }
+      .category { margin-left: 0; }
+    }
   </style>
 </head>
 <body>
@@ -16,9 +188,9 @@
     <section aria-label="진행률">
       <p id="total-progress">0/0 완료 (0%)</p>
       <ul id="category-progress">
-        <li>업무 완료 <span data-count="업무">0</span></li>
-        <li>개인 완료 <span data-count="개인">0</span></li>
-        <li>공부 완료 <span data-count="공부">0</span></li>
+        <li data-category="업무">업무 완료 <span data-count="업무">0</span></li>
+        <li data-category="개인">개인 완료 <span data-count="개인">0</span></li>
+        <li data-category="공부">공부 완료 <span data-count="공부">0</span></li>
       </ul>
     </section>
 
@@ -132,8 +304,7 @@
       const deleteButton = element('button', { type: 'button', className: 'delete', textContent: '삭제' });
       deleteButton.addEventListener('click', () => remove(todo.id));
 
-      // 항목 사이에 공백을 두어 붙어 보이지 않게 한다.
-      li.append(checkbox, ' ', text, ' ', category, ' ', priority, ' ', editButton, ' ', deleteButton);
+      li.append(checkbox, text, category, priority, editButton, deleteButton);
       return li;
     }
 
