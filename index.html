@@ -426,6 +426,14 @@
       render();
     });
 
+    // 다른 탭에서 바꾼 내용을 바로 받아 온다. 받지 않으면 이 탭의 옛 목록이 덮어쓴다.
+    window.addEventListener('storage', event => {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      editingId = null;
+      todos = load();
+      render();
+    });
+
     render();
   </script>
 </body>
