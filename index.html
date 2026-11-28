@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>할 일 관리</title>
   <style>
-    /* 3단계(디자인)에서 작성 */
+    /* 꾸미기는 3단계(디자인)에서 작성 */
+    .done .text { text-decoration: line-through; }
   </style>
 </head>
 <body>
@@ -43,21 +44,218 @@
       <button type="button" data-filter="공부" aria-pressed="false">공부</button>
     </nav>
 
-    <ul id="todo-list">
-      <!-- 항목 모양 예시. 2단계에서 지우고 JS로 그린다. -->
-      <li data-category="업무" data-priority="보통">
-        <input type="checkbox" aria-label="완료">
-        <span class="text">예시 할 일</span>
-        <span class="category">업무</span>
-        <span class="priority">중요도 보통</span>
-        <button type="button" class="edit">수정</button>
-        <button type="button" class="delete">삭제</button>
-      </li>
-    </ul>
+    <ul id="todo-list"></ul>
   </main>
 
   <script>
-    // 2단계(기능)에서 작성
+    const STORAGE_KEY = 'todos';
+    const CATEGORIES = ['업무', '개인', '공부'];
+    const PRIORITIES = ['높음', '보통', '낮음'];
+
+    const form = document.getElementById('add-form');
+    const input = document.getElementById('todo-input');
+    const categorySelect = document.getElementById('category-select');
+    const prioritySelect = document.getElementById('priority-select');
+    const filters = document.getElementById('filters');
+    const list = document.getElementById('todo-list');
+    const totalProgress = document.getElementById('total-progress');
+
+    let todos = load();
+    let filter = '전체';
+    let editingId = null;
+
+    // ---------- 저장 ----------
+
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!Array.isArray(saved)) return [];
+        return saved.filter(t =>
+          t && typeof t.id === 'number' && typeof t.text === 'string' &&
+          CATEGORIES.includes(t.category) && PRIORITIES.includes(t.priority) &&
+          typeof t.done === 'boolean');
+      } catch {
+        return [];
+      }
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch {
+        alert('저장하지 못했습니다. 브라우저의 저장 공간 설정을 확인하세요.');
+      }
+    }
+
+    // ---------- 화면 ----------
+
+    function render() {
+      const visible = todos.filter(t => filter === '전체' || t.category === filter);
+      list.replaceChildren(...visible.map(createItem));
+      renderProgress();
+    }
+
+    function renderProgress() {
+      const done = todos.filter(t => t.done);
+      const percent = todos.length ? Math.round(done.length / todos.length * 100) : 0;
+      totalProgress.textContent = `${done.length}/${todos.length} 완료 (${percent}%)`;
+
+      for (const category of CATEGORIES) {
+        document.querySelector(`[data-count="${category}"]`).textContent =
+          done.filter(t => t.category === category).length;
+      }
+    }
+
+    function element(tag, props) {
+      return Object.assign(document.createElement(tag), props);
+    }
+
+    function createItem(todo) {
+      const li = element('li', { className: todo.done ? 'done' : '' });
+      li.dataset.id = todo.id;
+      li.dataset.category = todo.category;
+      li.dataset.priority = todo.priority;
+
+      const checkbox = element('input', { type: 'checkbox', checked: todo.done });
+      checkbox.setAttribute('aria-label', '완료');
+      checkbox.addEventListener('change', () => toggle(todo.id, checkbox.checked));
+
+      const text = element('span', { className: 'text', textContent: todo.text });
+      text.addEventListener('dblclick', () => startEdit(todo.id));
+
+      const category = element('span', { className: 'category', textContent: todo.category });
+      const priority = element('span', { className: 'priority', textContent: `중요도 ${todo.priority}` });
+
+      const editButton = element('button', { type: 'button', className: 'edit', textContent: '수정' });
+      editButton.addEventListener('click', () => startEdit(todo.id));
+
+      const deleteButton = element('button', { type: 'button', className: 'delete', textContent: '삭제' });
+      deleteButton.addEventListener('click', () => remove(todo.id));
+
+      // 항목 사이에 공백을 두어 붙어 보이지 않게 한다.
+      li.append(checkbox, ' ', text, ' ', category, ' ', priority, ' ', editButton, ' ', deleteButton);
+      return li;
+    }
+
+    function findItem(id) {
+      return list.querySelector(`li[data-id="${id}"]`);
+    }
+
+    // ---------- 동작 ----------
+
+    function add(text, category, priority) {
+      // 같은 순간에 추가해도 id가 겹치지 않게 한다.
+      const id = Math.max(Date.now(), ...todos.map(t => t.id + 1));
+      todos.push({ id, text, category, priority, done: false });
+      save();
+      render();
+    }
+
+    function remove(id) {
+      if (editingId === id) editingId = null;
+      todos = todos.filter(t => t.id !== id);
+      save();
+      render();
+    }
+
+    function toggle(id, done) {
+      if (editingId !== null) finishEdit(editingId, true);
+      todos.find(t => t.id === id).done = done;
+      save();
+      render();
+    }
+
+    // ---------- 수정 ----------
+
+    function startEdit(id) {
+      if (editingId === id) return;
+      if (editingId !== null) finishEdit(editingId, true);
+
+      const todo = todos.find(t => t.id === id);
+      const li = createItem(todo);
+      const editInput = element('input', { type: 'text', className: 'edit-text', value: todo.text });
+      editInput.setAttribute('aria-label', '할 일 수정');
+
+      const editPriority = element('select', { className: 'edit-priority' });
+      editPriority.setAttribute('aria-label', '중요도 수정');
+      for (const value of PRIORITIES) {
+        editPriority.add(new Option(`중요도 ${value}`, value));
+      }
+      editPriority.value = todo.priority;
+
+      li.querySelector('.text').replaceWith(editInput);
+      li.querySelector('.priority').replaceWith(editPriority);
+      li.querySelector('.edit').remove();
+
+      li.addEventListener('keydown', event => {
+        if (!event.target.matches('.edit-text, .edit-priority')) return;
+        // 한글 조합 중에 누른 Enter·Esc는 조합을 끝내는 데만 쓴다.
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          finishEdit(id, event.key === 'Enter');
+        }
+      });
+
+      // 이 항목 밖으로 초점이 나가면 저장한다.
+      li.addEventListener('focusout', event => {
+        if (!li.contains(event.relatedTarget)) finishEdit(id, true);
+      });
+
+      editingId = id;
+      findItem(id).replaceWith(li);
+      editInput.focus();
+      editInput.select();
+    }
+
+    // 목록 전체를 다시 그리지 않고 해당 항목만 바꾼다.
+    // 전체를 다시 그리면 다른 항목을 누른 클릭이 사라진다.
+    function finishEdit(id, keep) {
+      if (editingId !== id) return;
+      editingId = null;
+
+      const todo = todos.find(t => t.id === id);
+      const li = findItem(id);
+      if (keep) {
+        const text = li.querySelector('.edit-text').value.trim();
+        if (text) todo.text = text;
+        todo.priority = li.querySelector('.edit-priority').value;
+        save();
+      }
+      li.replaceWith(createItem(todo));
+    }
+
+    // ---------- 이벤트 ----------
+
+    input.addEventListener('keydown', event => {
+      // 한글 조합 중의 Enter로 두 번 추가되지 않게 막는다.
+      if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) {
+        event.preventDefault();
+      }
+    });
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (text) {
+        add(text, categorySelect.value, prioritySelect.value);
+        input.value = '';
+      }
+      input.focus();
+    });
+
+    filters.addEventListener('click', event => {
+      const button = event.target.closest('button[data-filter]');
+      if (!button) return;
+      if (editingId !== null) finishEdit(editingId, true);
+      filter = button.dataset.filter;
+      for (const other of filters.querySelectorAll('button')) {
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+      render();
+    });
+
+    render();
   </script>
 </body>
 </html>
